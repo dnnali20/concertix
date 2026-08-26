@@ -1,1 +1,186 @@
 @import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-bg-base: #0B0A10;
+    --color-bg-secondary: #111018;
+    --color-surface: #17151F;
+    --color-surface-elevated: #1D1A27;
+
+    --color-text-primary: #F5F3FA;
+    --color-text-secondary: #A8A3B3;
+    --color-text-muted: #706B7C;
+
+    --color-border: rgba(255, 255, 255, 0.08);
+    --color-border-subtle: rgba(255, 255, 255, 0.05);
+
+    --color-accent-violet: #8B5CF6;
+    --color-accent-purple: #7C3AED;
+    --color-accent-fuchsia: #D946EF;
+    --color-accent-pink: #EC4899;
+
+    --font-heading: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    background-color: #0B0A10;
+    color: #F5F3FA;
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: #0B0A10;
+    color: #F5F3FA;
+    overflow-x: hidden;
+    background-image: 
+      radial-gradient(circle at 15% 10%, rgba(139, 92, 246, 0.06), transparent 45%),
+      radial-gradient(circle at 85% 15%, rgba(217, 70, 239, 0.04), transparent 40%),
+      radial-gradient(circle at 50% 60%, rgba(124, 58, 237, 0.03), transparent 50%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.025em;
+    color: #F5F3FA;
+  }
+
+  /* Accessible focus rings */
+  :focus-visible {
+    outline: 2px solid #8B5CF6;
+    outline-offset: 2px;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0B0A10;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #252233;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #38344A;
+}
+
+/* Glassmorphism Classes */
+.glass-dark {
+  background: rgba(23, 21, 31, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-nav-dark {
+  background: rgba(17, 16, 24, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Dark Skeleton Animation */
+@keyframes skeleton-shimmer-dark {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer-dark {
+  background: linear-gradient(
+    90deg,
+    #17151F 25%,
+    #23202E 50%,
+    #17151F 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer-dark 1.6s infinite;
+}
+
+/* Standardized Button Helpers */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(to right, #8B5CF6, #7C3AED, #D946EF);
+  padding: 0.625rem 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px 0 rgba(124, 58, 237, 0.25);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #17151F;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #F5F3FA;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  background: #1D1A27;
+  border-color: rgba(139, 92, 246, 0.4);
+  transform: translateY(-1px);
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+/* Text Gradient */
+.text-gradient-violet-fuchsia {
+  background: linear-gradient(135deg, #8B5CF6 0%, #A855F7 50%, #D946EF 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}

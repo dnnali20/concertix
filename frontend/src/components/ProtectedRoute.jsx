@@ -3,8 +3,10 @@ import { Navigate, useLocation } from "react-router-dom";
 function ProtectedRoute({ children, allowedRoles = [] }) {
   const location = useLocation();
 
-  const token = sessionStorage.getItem("token");
-  const userData = sessionStorage.getItem("user");
+  const token =
+    sessionStorage.getItem("token") || localStorage.getItem("token");
+  const userData =
+    sessionStorage.getItem("user") || localStorage.getItem("user");
 
   // Belum login
   if (!token || !userData) {
@@ -21,19 +23,18 @@ function ProtectedRoute({ children, allowedRoles = [] }) {
 
   try {
     user = JSON.parse(userData);
-  } catch (error) {
+  } catch {
     sessionStorage.removeItem("token");
     sessionStorage.removeItem("user");
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
 
     return <Navigate to="/login" replace />;
   }
 
   // Jika route memiliki pembatasan role
-  if (
-    allowedRoles.length > 0 &&
-    !allowedRoles.includes(user.role)
-  ) {
-    // Kalau bukan admin, kembali ke home
+  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
+    // Kalau bukan role yang diperbolehkan, redirect ke home
     return <Navigate to="/" replace />;
   }
 

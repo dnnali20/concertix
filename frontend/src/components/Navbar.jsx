@@ -1,610 +1,404 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  Compass,
+  ShoppingBag,
+  ShieldAlert,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  ArrowRight,
+  Sparkles,
+} from "lucide-react";
 
 function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [user, setUser] = useState(null);
-  const [profileOpen, setProfileOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-
+  const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef(null);
 
-  // =========================================================
-  // GET USER SESSION
-  // =========================================================
+  // Authentication State
+  const token =
+    sessionStorage.getItem("token") || localStorage.getItem("token");
+  let user = null;
+  try {
+    const rawUser =
+      sessionStorage.getItem("user") || localStorage.getItem("user");
+    if (rawUser) {
+      user = JSON.parse(rawUser);
+    }
+  } catch {
+    user = null;
+  }
 
-  useEffect(() => {
-    const loadUser = () => {
-      const storedUser = sessionStorage.getItem("user");
+  const isAdmin = user?.role === "admin";
 
-      if (storedUser) {
-        try {
-          setUser(JSON.parse(storedUser));
-        } catch (error) {
-          console.error("USER SESSION ERROR:", error);
-          setUser(null);
-        }
-      } else {
-        setUser(null);
-      }
-    };
-
-    loadUser();
-  }, [location]);
-
-  // =========================================================
-  // CLOSE PROFILE WHEN CLICKING OUTSIDE
-  // =========================================================
-
+  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (
-        profileRef.current &&
-        !profileRef.current.contains(event.target)
-      ) {
+      if (profileRef.current && !profileRef.current.contains(event.target)) {
         setProfileOpen(false);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, []);
 
-  // =========================================================
-  // ACTIVE STATE
-  // =========================================================
-
   const isActive = (path) => {
     if (path === "/") {
-      return location.pathname === "/";
+      return location.pathname === "/" && location.hash !== "#explore";
     }
-
     return location.pathname.startsWith(path);
   };
 
-  // =========================================================
-  // EXPLORE
-  // =========================================================
-
-  const handleExplore = () => {
+  const handleExplore = (e) => {
+    e.preventDefault();
     setMobileOpen(false);
-
     if (location.pathname !== "/") {
       navigate("/");
-
       setTimeout(() => {
-        document
-          .getElementById("explore")
-          ?.scrollIntoView({
-            behavior: "smooth",
-          });
-      }, 100);
+        const el = document.getElementById("explore");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 200);
     } else {
-      document
-        .getElementById("explore")
-        ?.scrollIntoView({
-          behavior: "smooth",
-        });
+      const el = document.getElementById("explore");
+      if (el) el.scrollIntoView({ behavior: "smooth" });
     }
   };
-
-  // =========================================================
-  // LOGOUT
-  // =========================================================
 
   const handleLogout = () => {
     sessionStorage.removeItem("token");
     sessionStorage.removeItem("user");
-
-    setUser(null);
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
     setProfileOpen(false);
     setMobileOpen(false);
-
     navigate("/login");
   };
 
-  // =========================================================
-  // USER INITIAL
-  // =========================================================
+  // Do not render public floating navbar on admin pages
+  if (location.pathname.startsWith("/admin")) {
+    return null;
+  }
 
-  const userInitial = user?.name
-    ? user.name.charAt(0).toUpperCase()
-    : "U";
+  const userInitial = user?.name ? user.name.charAt(0).toUpperCase() : "U";
 
   return (
-    <>
-      {/* =====================================================
-          NAVBAR
-      ===================================================== */}
-
-      <nav className="sticky top-0 z-50 px-3 pt-3 sm:px-5 lg:px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="relative rounded-2xl border border-white/[0.08] bg-neutral-950/75 shadow-2xl shadow-black/20 backdrop-blur-2xl">
-
-            {/* subtle gradient */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
-              <div className="absolute -left-20 -top-20 h-40 w-40 rounded-full bg-violet-600/10 blur-3xl" />
-
-              <div className="absolute -right-20 -top-20 h-40 w-40 rounded-full bg-fuchsia-600/10 blur-3xl" />
+    <header className="sticky top-0 z-50 w-full glass-nav-dark transition-all duration-300">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 sm:h-18 items-center justify-between gap-4">
+          
+          {/* =========================================================
+              LOGO BRANDING (LEFT)
+              ========================================================= */}
+          <Link
+            to="/"
+            className="group flex items-center gap-2.5 focus:outline-none"
+            aria-label="Concertix Beranda"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 via-purple-600 to-fuchsia-600 shadow-md shadow-violet-600/20 transition-transform duration-200 group-hover:scale-105">
+              <span className="font-black text-white text-base">C</span>
             </div>
+            <div className="flex flex-col">
+              <span className="text-lg font-black tracking-tight text-[#F5F3FA]">
+                CONCERT<span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-fuchsia-400">IX</span>
+              </span>
+              <span className="text-[8px] font-bold tracking-[0.2em] text-[#706B7C] -mt-1 uppercase">
+                TICKETING PLATFORM
+              </span>
+            </div>
+          </Link>
 
-            <div className="relative flex h-[70px] items-center justify-between px-4 sm:px-6">
+          {/* =========================================================
+              DESKTOP NAVIGATION (CENTER)
+              ========================================================= */}
+          <nav className="hidden md:flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#17151F]/90 p-1 shadow-sm backdrop-blur-xl">
+            <Link
+              to="/"
+              className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all ${
+                isActive("/")
+                  ? "bg-[#1D1A27] text-white border border-violet-500/40 shadow-xs shadow-violet-500/15"
+                  : "text-[#A8A3B3] hover:text-white hover:bg-white/[0.04]"
+              }`}
+            >
+              Home
+            </Link>
 
-              {/* =================================================
-                  LOGO
-              ================================================= */}
+            <a
+              href="#explore"
+              onClick={handleExplore}
+              className="rounded-full px-4 py-1.5 text-xs font-bold text-[#A8A3B3] hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>Explore</span>
+            </a>
 
+            {token && (
               <Link
-                to="/"
-                onClick={() => setMobileOpen(false)}
-                className="group flex items-center gap-2"
+                to="/orders"
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  isActive("/orders")
+                    ? "bg-[#1D1A27] text-white border border-violet-500/40 shadow-xs shadow-violet-500/15"
+                    : "text-[#A8A3B3] hover:text-white hover:bg-white/[0.04]"
+                }`}
               >
-                {/* Logo Icon */}
-
-                <div className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 shadow-lg shadow-violet-500/20 transition duration-300 group-hover:scale-105 group-hover:shadow-violet-500/40">
-                  <div className="absolute inset-[1px] rounded-[10px] bg-neutral-950/20" />
-
-                  <span className="relative text-lg font-black text-white">
-                    C
-                  </span>
-                </div>
-
-                {/* Logo Text */}
-
-                <div className="leading-none">
-                  <p className="text-[19px] font-black tracking-tight text-white">
-                    Concert
-                    <span className="bg-gradient-to-r from-violet-400 to-fuchsia-400 bg-clip-text text-transparent">
-                      ix
-                    </span>
-                  </p>
-
-                  <p className="mt-1 hidden text-[8px] font-semibold uppercase tracking-[0.25em] text-neutral-500 sm:block">
-                    Live the moment
-                  </p>
-                </div>
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span>My Orders</span>
               </Link>
+            )}
 
-              {/* =================================================
-                  DESKTOP NAVIGATION
-              ================================================= */}
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className={`rounded-full px-4 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
+                  isActive("/admin")
+                    ? "bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md shadow-violet-600/25"
+                    : "text-violet-300 bg-violet-950/40 hover:bg-violet-950/60"
+                }`}
+              >
+                <ShieldAlert className="h-3.5 w-3.5" />
+                <span>Admin</span>
+              </Link>
+            )}
+          </nav>
 
-              <div className="absolute left-1/2 hidden -translate-x-1/2 items-center rounded-xl border border-white/[0.06] bg-white/[0.025] p-1 md:flex">
-
-                {/* HOME */}
-
-                <Link
-                  to="/"
-                  className={`relative rounded-lg px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
-                    isActive("/")
-                      ? "text-white"
-                      : "text-neutral-500 hover:text-white"
-                  }`}
-                >
-                  {isActive("/") && (
-                    <span className="absolute inset-0 -z-10 rounded-lg bg-white/[0.08]" />
-                  )}
-
-                  <span className="relative">
-                    Home
-                  </span>
-                </Link>
-
-                {/* EXPLORE */}
-
+          {/* =========================================================
+              RIGHT ACTIONS (AUTH / USER)
+              ========================================================= */}
+          <div className="hidden md:flex items-center gap-2.5">
+            {token && user ? (
+              /* LOGGED IN PROFILE */
+              <div className="relative" ref={profileRef}>
                 <button
-                  onClick={handleExplore}
-                  className={`relative rounded-lg px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
-                    location.hash === "#explore"
-                      ? "text-white"
-                      : "text-neutral-500 hover:text-white"
-                  }`}
+                  type="button"
+                  onClick={() => setProfileOpen(!profileOpen)}
+                  className="flex items-center gap-2.5 rounded-full border border-white/[0.08] bg-[#17151F] p-1 pr-3.5 shadow-sm hover:border-violet-500/40 transition-all cursor-pointer"
+                  aria-expanded={profileOpen}
+                  aria-label="Menu akun pengguna"
                 >
-                  <span className="mr-2 text-xs text-violet-400">
-                    ✦
-                  </span>
-
-                  Explore
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr from-violet-600 to-fuchsia-600 font-bold text-white text-xs shadow-xs">
+                    {userInitial}
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-bold text-[#F5F3FA] leading-tight max-w-[110px] truncate">
+                      {user.name || "My Account"}
+                    </p>
+                  </div>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-[#A8A3B3] transition-transform duration-200 ${
+                      profileOpen ? "rotate-180 text-violet-400" : ""
+                    }`}
+                  />
                 </button>
 
-                {/* MY ORDERS */}
+                {/* Profile Dropdown */}
+                {profileOpen && (
+                  <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-white/[0.08] bg-[#17151F] p-2 shadow-xl backdrop-blur-2xl animate-in fade-in zoom-in-95 duration-150 z-50">
+                    <div className="border-b border-white/[0.06] p-3 mb-1">
+                      <p className="text-xs font-bold text-[#F5F3FA] truncate">
+                        {user.name}
+                      </p>
+                      <p className="text-[11px] text-[#A8A3B3] truncate">
+                        {user.email || "user@concertix.id"}
+                      </p>
+                      <div className="mt-2 inline-flex items-center gap-1 rounded-md bg-violet-950/50 border border-violet-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-violet-300">
+                        <Sparkles className="h-3 w-3 text-violet-400" />
+                        <span>Role: {user.role || "Member"}</span>
+                      </div>
+                    </div>
 
-                {user?.role === "user" && (
-                  <Link
-                    to="/orders"
-                    className={`relative rounded-lg px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
-                      isActive("/orders")
-                        ? "text-white"
-                        : "text-neutral-500 hover:text-white"
-                    }`}
-                  >
-                    {isActive("/orders") && (
-                      <span className="absolute inset-0 -z-10 rounded-lg bg-white/[0.08]" />
-                    )}
+                    <div className="space-y-1">
+                      <Link
+                        to="/orders"
+                        onClick={() => setProfileOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#A8A3B3] hover:text-white hover:bg-white/[0.04] transition-colors"
+                      >
+                        <ShoppingBag className="h-4 w-4 text-[#A8A3B3]" />
+                        <span>My Orders</span>
+                      </Link>
 
-                    <span className="mr-2 text-xs text-violet-400">
-                      ◈
-                    </span>
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          onClick={() => setProfileOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-violet-300 hover:bg-violet-950/40 transition-colors"
+                        >
+                          <ShieldAlert className="h-4 w-4" />
+                          <span>Admin Dashboard</span>
+                        </Link>
+                      )}
 
-                    My Orders
-                  </Link>
-                )}
-
-                {/* ADMIN */}
-
-                {user?.role === "admin" && (
-                  <Link
-                    to="/admin"
-                    className={`relative rounded-lg px-5 py-2.5 text-sm font-medium transition-all duration-300 ${
-                      location.pathname.startsWith("/admin")
-                        ? "text-white"
-                        : "text-neutral-500 hover:text-white"
-                    }`}
-                  >
-                    {location.pathname.startsWith("/admin") && (
-                      <span className="absolute inset-0 -z-10 rounded-lg bg-violet-500/10" />
-                    )}
-
-                    <span className="mr-2 text-xs text-violet-400">
-                      ◆
-                    </span>
-
-                    Admin
-                  </Link>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition-colors text-left cursor-pointer"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Log Out</span>
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-
-              {/* =================================================
-                  RIGHT SIDE
-              ================================================= */}
-
+            ) : (
+              /* GUEST ACTIONS */
               <div className="flex items-center gap-2">
+                <Link
+                  to="/login"
+                  className="rounded-xl px-4 py-2 text-xs font-bold text-[#F5F3FA] hover:bg-white/[0.06] transition-colors"
+                >
+                  Log In
+                </Link>
+                <Link
+                  to="/register"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-violet-600/25 hover:brightness-110 active:scale-98 transition-all"
+                >
+                  <span>Get Started</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            )}
+          </div>
 
-                {/* NOT LOGGED IN */}
+          {/* =========================================================
+              MOBILE MENU TOGGLE
+              ========================================================= */}
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-[#17151F] text-[#F5F3FA] shadow-xs"
+              aria-label="Menu navigasi"
+            >
+              {mobileOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
+          </div>
 
-                {!user && (
-                  <div className="hidden items-center gap-2 sm:flex">
-                    <Link
-                      to="/login"
-                      className="rounded-xl px-4 py-2.5 text-sm font-medium text-neutral-400 transition hover:text-white"
-                    >
-                      Login
-                    </Link>
+        </div>
+      </div>
 
-                    <Link
-                      to="/register"
-                      className="group relative overflow-hidden rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-neutral-950 transition duration-300 hover:-translate-y-0.5 hover:bg-violet-100"
-                    >
-                      <span className="relative z-10">
-                        Get Started
-                      </span>
-                    </Link>
+      {/* =========================================================
+          MOBILE DRAWER
+          ========================================================= */}
+      {mobileOpen && (
+        <div className="border-b border-white/[0.08] bg-[#111018]/95 backdrop-blur-2xl px-4 py-5 shadow-2xl md:hidden animate-in slide-in-from-top-4 duration-200">
+          <div className="space-y-1.5">
+            <Link
+              to="/"
+              onClick={() => setMobileOpen(false)}
+              className={`flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-bold ${
+                isActive("/")
+                  ? "bg-violet-950/40 text-violet-300 border border-violet-500/30"
+                  : "text-[#F5F3FA] hover:bg-white/[0.04]"
+              }`}
+            >
+              <span>Home</span>
+              <ArrowRight className="h-3.5 w-3.5 opacity-50" />
+            </Link>
+
+            <a
+              href="#explore"
+              onClick={handleExplore}
+              className="flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-bold text-[#F5F3FA] hover:bg-white/[0.04]"
+            >
+              <div className="flex items-center gap-2">
+                <Compass className="h-4 w-4 text-[#A8A3B3]" />
+                <span>Explore Concerts</span>
+              </div>
+              <ArrowRight className="h-3.5 w-3.5 opacity-50" />
+            </a>
+
+            {token && (
+              <Link
+                to="/orders"
+                onClick={() => setMobileOpen(false)}
+                className={`flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-bold ${
+                  isActive("/orders")
+                    ? "bg-violet-950/40 text-violet-300 border border-violet-500/30"
+                    : "text-[#F5F3FA] hover:bg-white/[0.04]"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <ShoppingBag className="h-4 w-4 text-[#A8A3B3]" />
+                  <span>My Orders</span>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 opacity-50" />
+              </Link>
+            )}
+
+            {isAdmin && (
+              <Link
+                to="/admin"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-between rounded-xl bg-violet-950/40 border border-violet-500/30 px-4 py-2.5 text-xs font-bold text-violet-300"
+              >
+                <div className="flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4" />
+                  <span>Admin Panel</span>
+                </div>
+                <ArrowRight className="h-3.5 w-3.5 opacity-60" />
+              </Link>
+            )}
+          </div>
+
+          <div className="mt-4 border-t border-white/[0.08] pt-4">
+            {token && user ? (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 rounded-2xl bg-[#17151F] border border-white/[0.08] p-3">
+                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-violet-600 to-fuchsia-600 font-bold text-white text-xs">
+                    {userInitial}
                   </div>
-                )}
-
-                {/* LOGGED IN */}
-
-                {user && (
-                  <div
-                    ref={profileRef}
-                    className="relative hidden sm:block"
-                  >
-                    <button
-                      onClick={() =>
-                        setProfileOpen((prev) => !prev)
-                      }
-                      className={`flex items-center gap-3 rounded-xl border px-2 py-1.5 transition-all duration-300 ${
-                        profileOpen
-                          ? "border-violet-500/30 bg-violet-500/10"
-                          : "border-white/[0.07] bg-white/[0.03] hover:border-white/10 hover:bg-white/[0.06]"
-                      }`}
-                    >
-                      {/* Avatar */}
-
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xs font-black text-white shadow-lg shadow-violet-500/20">
-                        {userInitial}
-                      </div>
-
-                      {/* Name */}
-
-                      <div className="hidden text-left lg:block">
-                        <p className="max-w-[110px] truncate text-xs font-semibold text-white">
-                          {user.name}
-                        </p>
-
-                        <p className="mt-0.5 text-[10px] capitalize text-neutral-500">
-                          {user.role}
-                        </p>
-                      </div>
-
-                      {/* Arrow */}
-
-                      <span
-                        className={`text-xs text-neutral-500 transition-transform duration-300 ${
-                          profileOpen ? "rotate-180" : ""
-                        }`}
-                      >
-                        ▾
-                      </span>
-                    </button>
-
-                    {/* =================================================
-                        PROFILE DROPDOWN
-                    ================================================= */}
-
-                    {profileOpen && (
-                      <div className="absolute right-0 top-[calc(100%+10px)] w-64 overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl">
-
-                        {/* Profile Header */}
-
-                        <div className="mb-2 rounded-xl bg-white/[0.04] p-3">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 font-bold text-white">
-                              {userInitial}
-                            </div>
-
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold text-white">
-                                {user.name}
-                              </p>
-
-                              <p className="truncate text-xs text-neutral-500">
-                                {user.email || "Concertix User"}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Menu */}
-
-                        {user.role === "user" && (
-                          <Link
-                            to="/orders"
-                            onClick={() =>
-                              setProfileOpen(false)
-                            }
-                            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-neutral-400 transition hover:bg-white/[0.06] hover:text-white"
-                          >
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-violet-400">
-                              ◈
-                            </span>
-
-                            <div>
-                              <p className="font-medium">
-                                My Orders
-                              </p>
-
-                              <p className="text-[11px] text-neutral-600">
-                                View your tickets
-                              </p>
-                            </div>
-                          </Link>
-                        )}
-
-                        {user.role === "admin" && (
-                          <Link
-                            to="/admin"
-                            onClick={() =>
-                              setProfileOpen(false)
-                            }
-                            className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-neutral-400 transition hover:bg-white/[0.06] hover:text-white"
-                          >
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.05] text-violet-400">
-                              ◆
-                            </span>
-
-                            <div>
-                              <p className="font-medium">
-                                Admin Panel
-                              </p>
-
-                              <p className="text-[11px] text-neutral-600">
-                                Manage Concertix
-                              </p>
-                            </div>
-                          </Link>
-                        )}
-
-                        <div className="my-2 h-px bg-white/[0.06]" />
-
-                        {/* Logout */}
-
-                        <button
-                          onClick={handleLogout}
-                          className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-neutral-400 transition hover:bg-red-500/10 hover:text-red-400"
-                        >
-                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-red-500/5">
-                            ↪
-                          </span>
-
-                          <div>
-                            <p className="font-medium">
-                              Logout
-                            </p>
-
-                            <p className="text-[11px] text-neutral-600">
-                              Sign out from Concertix
-                            </p>
-                          </div>
-                        </button>
-                      </div>
-                    )}
+                  <div className="overflow-hidden">
+                    <p className="text-xs font-bold text-[#F5F3FA] truncate">
+                      {user.name}
+                    </p>
+                    <p className="text-[11px] text-[#A8A3B3] truncate">
+                      {user.email}
+                    </p>
                   </div>
-                )}
-
-                {/* =================================================
-                    MOBILE BUTTON
-                ================================================= */}
+                </div>
 
                 <button
-                  onClick={() =>
-                    setMobileOpen((prev) => !prev)
-                  }
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-neutral-300 transition hover:bg-white/[0.08] hover:text-white md:hidden"
-                  aria-label="Toggle menu"
+                  type="button"
+                  onClick={handleLogout}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-950/40 border border-rose-500/30 py-2.5 text-xs font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-900/40 transition-colors cursor-pointer"
                 >
-                  <div className="flex w-5 flex-col gap-1.5">
-                    <span
-                      className={`h-[2px] w-full rounded-full bg-current transition duration-300 ${
-                        mobileOpen
-                          ? "translate-y-[4px] rotate-45"
-                          : ""
-                      }`}
-                    />
-
-                    <span
-                      className={`h-[2px] w-full rounded-full bg-current transition duration-300 ${
-                        mobileOpen
-                          ? "-rotate-45"
-                          : ""
-                      }`}
-                    />
-                  </div>
+                  <LogOut className="h-4 w-4" />
+                  <span>Log Out</span>
                 </button>
               </div>
-            </div>
-
-            {/* =====================================================
-                MOBILE MENU
-            ===================================================== */}
-
-            {mobileOpen && (
-              <div className="border-t border-white/[0.07] px-4 pb-4 pt-3 md:hidden">
-                <div className="space-y-1">
-
-                  {/* Home */}
-
-                  <Link
-                    to="/"
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-medium transition ${
-                      isActive("/")
-                        ? "bg-white/[0.08] text-white"
-                        : "text-neutral-400 hover:bg-white/[0.05] hover:text-white"
-                    }`}
-                  >
-                    <span className="text-base">
-                      ⌂
-                    </span>
-
-                    Home
-                  </Link>
-
-                  {/* Explore */}
-
-                  <button
-                    onClick={handleExplore}
-                    className="flex w-full items-center gap-3 rounded-xl px-4 py-3.5 text-left text-sm font-medium text-neutral-400 transition hover:bg-white/[0.05] hover:text-white"
-                  >
-                    <span className="text-base text-violet-400">
-                      ✦
-                    </span>
-
-                    Explore Concerts
-                  </button>
-
-                  {/* Orders */}
-
-                  {user?.role === "user" && (
-                    <Link
-                      to="/orders"
-                      onClick={() => setMobileOpen(false)}
-                      className={`flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-medium transition ${
-                        isActive("/orders")
-                          ? "bg-white/[0.08] text-white"
-                          : "text-neutral-400 hover:bg-white/[0.05] hover:text-white"
-                      }`}
-                    >
-                      <span className="text-base text-violet-400">
-                        ◈
-                      </span>
-
-                      My Orders
-                    </Link>
-                  )}
-
-                  {/* Admin */}
-
-                  {user?.role === "admin" && (
-                    <Link
-                      to="/admin"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-medium text-neutral-400 transition hover:bg-white/[0.05] hover:text-white"
-                    >
-                      <span className="text-base text-violet-400">
-                        ◆
-                      </span>
-
-                      Admin Panel
-                    </Link>
-                  )}
-
-                  {/* Divider */}
-
-                  <div className="my-2 h-px bg-white/[0.06]" />
-
-                  {/* Not logged in */}
-
-                  {!user && (
-                    <div className="grid grid-cols-2 gap-2 pt-1">
-                      <Link
-                        to="/login"
-                        onClick={() => setMobileOpen(false)}
-                        className="rounded-xl border border-white/[0.08] px-4 py-3 text-center text-sm font-medium text-neutral-300 transition hover:bg-white/[0.05]"
-                      >
-                        Login
-                      </Link>
-
-                      <Link
-                        to="/register"
-                        onClick={() => setMobileOpen(false)}
-                        className="rounded-xl bg-white px-4 py-3 text-center text-sm font-bold text-neutral-950 transition hover:bg-violet-100"
-                      >
-                        Register
-                      </Link>
-                    </div>
-                  )}
-
-                  {/* User */}
-
-                  {user && (
-                    <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-sm font-black text-white">
-                          {userInitial}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-white">
-                            {user.name}
-                          </p>
-
-                          <p className="text-xs capitalize text-neutral-500">
-                            {user.role}
-                          </p>
-                        </div>
-
-                        <button
-                          onClick={handleLogout}
-                          className="rounded-lg p-2 text-neutral-500 transition hover:bg-red-500/10 hover:text-red-400"
-                        >
-                          ↪
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center rounded-xl border border-white/[0.08] bg-[#17151F] py-2.5 text-xs font-bold text-[#F5F3FA] hover:bg-white/[0.04]"
+                >
+                  Log In
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-center rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 py-2.5 text-xs font-bold text-white shadow-md shadow-violet-600/25"
+                >
+                  Get Started
+                </Link>
               </div>
             )}
           </div>
         </div>
-      </nav>
-    </>
+      )}
+    </header>
   );
 }
 

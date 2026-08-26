@@ -1,15 +1,24 @@
 import { useEffect, useState } from "react";
+import { MapPin, Plus, Search, Edit2, Trash2, X, AlertCircle } from "lucide-react";
 import api from "../../services/api";
+import ImageWithFallback from "../../components/ImageWithFallback";
+import ConfirmationModal from "../../components/ConfirmationModal";
+import { useToast } from "../../context/useToast";
 
 function AdminVenues() {
-  const [venues, setVenues] = useState([]);
+  const toast = useToast();
 
+  const [venues, setVenues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [deleteModal, setDeleteModal] = useState({ isOpen: false, id: null, name: "" });
 
   const [form, setForm] = useState({
     name: "",
@@ -18,458 +27,352 @@ function AdminVenues() {
     image: "",
   });
 
-  // =========================
-  // GET DATA
-  // =========================
-
-  const getVenues = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await api.get("/venues");
-
-      setVenues(response.data.data || []);
-    } catch (err) {
-      console.error("GET VENUES ERROR:", err);
-
-      setError(
-        err.response?.data?.message ||
-          "Gagal mengambil data venue."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    getVenues();
-  }, []);
+    let ignore = false;
+    const fetchVenues = async () => {
+      try {
+        const response = await api.get("/venues");
+        if (!ignore) {
+          setVenues(response.data.data || []);
+        }
+      } catch (err) {
+        console.error("FETCH VENUES ERROR:", err);
+        if (!ignore) {
+          setError(err.response?.data?.message || "Gagal mengambil data venue.");
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
 
-  // =========================
-  // FORM CHANGE
-  // =========================
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  // =========================
-  // RESET
-  // =========================
+    fetchVenues();
+    return () => {
+      ignore = true;
+    };
+  }, [refreshKey]);
 
   const resetForm = () => {
-    setForm({
-      name: "",
-      city: "",
-      address: "",
-      image: "",
-    });
-
+    setForm({ name: "", city: "", address: "", image: "" });
     setEditingId(null);
     setShowForm(false);
+    setError("");
   };
 
-  // =========================
-  // EDIT
-  // =========================
-
   const handleEdit = (venue) => {
-    setEditingId(venue.id);
-
     setForm({
       name: venue.name || "",
       city: venue.city || "",
       address: venue.address || "",
       image: venue.image || "",
     });
-
+    setEditingId(venue.id);
     setShowForm(true);
-
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+    setError("");
   };
-
-  // =========================
-  // SUBMIT
-  // =========================
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!form.name || !form.city) {
+      toast.error("Nama venue dan kota wajib diisi!");
+      return;
+    }
 
     try {
       setSaving(true);
       setError("");
 
-      const payload = {
-        name: form.name,
-        city: form.city,
-        address: form.address,
-        image: form.image || null,
-      };
-
       if (editingId) {
-        await api.put(`/venues/${editingId}`, payload);
+        await api.put(`/venues/${editingId}`, form);
+        toast.success("Venue berhasil diperbarui!");
       } else {
-        await api.post("/venues", payload);
+        await api.post("/venues", form);
+        toast.success("Venue baru berhasil ditambahkan!");
       }
 
-      await getVenues();
-
       resetForm();
+      setRefreshKey((k) => k + 1);
     } catch (err) {
       console.error("SAVE VENUE ERROR:", err);
-
-      setError(
-        err.response?.data?.message ||
-          "Gagal menyimpan venue."
-      );
+      const errMsg = err.response?.data?.message || "Gagal menyimpan data venue.";
+      setError(errMsg);
+      toast.error(errMsg);
     } finally {
       setSaving(false);
     }
   };
 
-  // =========================
-  // DELETE
-  // =========================
+  const handleDeleteClick = (venue) => {
+    setDeleteModal({ isOpen: true, id: venue.id, name: venue.name });
+  };
 
-  const handleDelete = async (id) => {
-    const confirmed = window.confirm(
-      "Apakah kamu yakin ingin menghapus venue ini?"
-    );
-
-    if (!confirmed) return;
-
+  const handleConfirmDelete = async () => {
+    if (!deleteModal.id) return;
     try {
-      setError("");
-
-      await api.delete(`/venues/${id}`);
-
-      await getVenues();
+      setDeleting(true);
+      await api.delete(`/venues/${deleteModal.id}`);
+      toast.success(`Venue "${deleteModal.name}" berhasil dihapus.`);
+      setDeleteModal({ isOpen: false, id: null, name: "" });
+      setRefreshKey((k) => k + 1);
     } catch (err) {
       console.error("DELETE VENUE ERROR:", err);
-
-      setError(
-        err.response?.data?.message ||
-          "Gagal menghapus venue."
-      );
+      toast.error(err.response?.data?.message || "Gagal menghapus venue.");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  // =========================
-  // LOADING
-  // =========================
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#080808] text-white flex items-center justify-center">
-        <p className="text-zinc-400">
-          Memuat data venue...
-        </p>
-      </div>
-    );
-  }
+  const filteredVenues = venues.filter(
+    (v) =>
+      (v.name || "").toLowerCase().includes(search.toLowerCase()) ||
+      (v.city || "").toLowerCase().includes(search.toLowerCase())
+  );
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white">
-      <main className="max-w-7xl mx-auto px-6 py-10">
-
-        {/* HEADER */}
-
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-5 mb-10">
-          <div>
-            <p className="text-sm tracking-[0.3em] text-purple-400 mb-3">
-              ADMIN PANEL
-            </p>
-
-            <h1 className="text-4xl font-bold">
-              Kelola Venue
-            </h1>
-
-            <p className="text-zinc-400 mt-2">
-              Tambah, edit, dan kelola venue Concertix.
-            </p>
+    <div className="space-y-8">
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
+        <div>
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-violet-400">
+            <MapPin className="h-3.5 w-3.5" />
+            <span>ARENA & VENUE DIRECTORY</span>
           </div>
-
-          <button
-            onClick={() => {
-              if (showForm) {
-                resetForm();
-              } else {
-                setShowForm(true);
-              }
-            }}
-            className="rounded-xl bg-purple-600 px-5 py-3 font-semibold hover:bg-purple-700 transition"
-          >
-            {showForm ? "Tutup Form" : "+ Tambah Venue"}
-          </button>
+          <h1 className="mt-1 text-3xl font-black tracking-tight text-[#F5F3FA]">
+            Kelola Lokasi Venue
+          </h1>
+          <p className="mt-1 text-xs text-[#A8A3B3]">
+            Tambah stadion, gedung konser, kota penyelenggaraan, dan alamat lengkap.
+          </p>
         </div>
 
-        {/* ERROR */}
+        <button
+          type="button"
+          onClick={() => {
+            if (showForm && !editingId) {
+              resetForm();
+            } else {
+              resetForm();
+              setShowForm(true);
+            }
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-violet-600/30 hover:brightness-110 transition-all self-start sm:self-auto cursor-pointer"
+        >
+          {showForm && !editingId ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          <span>{showForm && !editingId ? "Tutup Form" : "Tambah Venue Baru"}</span>
+        </button>
+      </div>
 
-        {error && (
-          <div className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-red-400">
-            {error}
-          </div>
-        )}
+      {/* ERROR ALERT */}
+      {error && (
+        <div className="flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/40 p-4 text-xs text-rose-300">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+          <span>{error}</span>
+        </div>
+      )}
 
-        {/* FORM */}
-
-        {showForm && (
-          <div className="rounded-2xl border border-white/10 bg-[#111111] p-6 mb-8">
-
-            <div className="mb-6">
-              <h2 className="text-xl font-bold">
-                {editingId ? "Edit Venue" : "Tambah Venue"}
-              </h2>
-
-              <p className="text-sm text-zinc-500 mt-1">
-                Lengkapi informasi venue di bawah.
-              </p>
-            </div>
-
-            <form
-              onSubmit={handleSubmit}
-              className="grid grid-cols-1 md:grid-cols-2 gap-5"
-            >
-
-              {/* NAMA */}
-
-              <div>
-                <label className="block text-sm text-zinc-400 mb-2">
-                  Nama Venue
-                </label>
-
-                <input
-                  type="text"
-                  name="name"
-                  value={form.name}
-                  onChange={handleChange}
-                  placeholder="Contoh: Gelora Bung Karno"
-                  required
-                  className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 outline-none focus:border-purple-500"
-                />
-              </div>
-
-              {/* KOTA */}
-
-              <div>
-                <label className="block text-sm text-zinc-400 mb-2">
-                  Kota
-                </label>
-
-                <input
-                  type="text"
-                  name="city"
-                  value={form.city}
-                  onChange={handleChange}
-                  placeholder="Contoh: Jakarta"
-                  required
-                  className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 outline-none focus:border-purple-500"
-                />
-              </div>
-
-              {/* ALAMAT */}
-
-              <div className="md:col-span-2">
-                <label className="block text-sm text-zinc-400 mb-2">
-                  Alamat
-                </label>
-
-                <textarea
-                  name="address"
-                  value={form.address}
-                  onChange={handleChange}
-                  placeholder="Alamat lengkap venue..."
-                  rows="4"
-                  required
-                  className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 outline-none focus:border-purple-500 resize-none"
-                />
-              </div>
-
-              {/* IMAGE */}
-
-              <div className="md:col-span-2">
-                <label className="block text-sm text-zinc-400 mb-2">
-                  URL Gambar Venue
-                </label>
-
-                <input
-                  type="text"
-                  name="image"
-                  value={form.image}
-                  onChange={handleChange}
-                  placeholder="https://..."
-                  className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 outline-none focus:border-purple-500"
-                />
-              </div>
-
-              {/* BUTTON */}
-
-              <div className="md:col-span-2 flex justify-end gap-3">
-
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="rounded-xl border border-white/10 px-5 py-3 text-zinc-300 hover:bg-white/5 transition"
-                >
-                  Batal
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-purple-600 px-6 py-3 font-semibold hover:bg-purple-700 transition disabled:opacity-50"
-                >
-                  {saving
-                    ? "Menyimpan..."
-                    : editingId
-                    ? "Simpan Perubahan"
-                    : "Tambah Venue"}
-                </button>
-
-              </div>
-
-            </form>
-          </div>
-        )}
-
-        {/* LIST */}
-
-        <div className="rounded-2xl border border-white/10 bg-[#111111] overflow-hidden">
-
-          <div className="px-6 py-5 border-b border-white/10">
-            <h2 className="text-xl font-bold">
-              Daftar Venue
+      {/* FORM */}
+      {showForm && (
+        <div className="rounded-[32px] border border-white/[0.08] bg-[#17151F] p-6 sm:p-8 shadow-2xl animate-in fade-in duration-200">
+          <div className="flex items-center justify-between border-b border-white/[0.06] pb-4 mb-6">
+            <h2 className="text-lg font-black text-[#F5F3FA]">
+              {editingId ? "Edit Data Venue" : "Tambah Venue Baru"}
             </h2>
-
-            <p className="text-sm text-zinc-500 mt-1">
-              {venues.length} venue terdaftar
-            </p>
+            <button
+              type="button"
+              onClick={resetForm}
+              className="rounded-lg p-1.5 text-[#A8A3B3] hover:bg-white/[0.06] hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
 
-          {venues.length === 0 ? (
-            <div className="px-6 py-16 text-center">
-              <p className="text-zinc-500">
-                Belum ada venue.
-              </p>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#F5F3FA]">
+                  Nama Arena / Stadion *
+                </label>
+                <input
+                  type="text"
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  placeholder="e.g. Stadion Utama Gelora Bung Karno"
+                  required
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#111018] px-4 py-2.5 text-xs text-[#F5F3FA] placeholder:text-[#706B7C] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/20"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#F5F3FA]">
+                  Kota Penyelenggaraan *
+                </label>
+                <input
+                  type="text"
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  placeholder="e.g. Jakarta Pusat"
+                  required
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#111018] px-4 py-2.5 text-xs text-[#F5F3FA] placeholder:text-[#706B7C] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/20"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#F5F3FA]">
+                  Alamat Lengkap
+                </label>
+                <input
+                  type="text"
+                  value={form.address}
+                  onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  placeholder="Jl. Pintu Satu Senayan, Gelora, Kecamatan Tanah Abang..."
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#111018] px-4 py-2.5 text-xs text-[#F5F3FA] placeholder:text-[#706B7C] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/20"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-[#F5F3FA]">
+                  URL Foto Venue
+                </label>
+                <input
+                  type="text"
+                  value={form.image}
+                  onChange={(e) => setForm({ ...form, image: e.target.value })}
+                  placeholder="https://images.unsplash.com/..."
+                  className="w-full rounded-xl border border-white/[0.08] bg-[#111018] px-4 py-2.5 text-xs text-[#F5F3FA] placeholder:text-[#706B7C] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/20"
+                />
+              </div>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
 
-              <table className="w-full text-left">
-
-                <thead className="border-b border-white/10 bg-white/[0.02]">
-                  <tr>
-                    <th className="px-6 py-4 text-sm text-zinc-500">
-                      Venue
-                    </th>
-
-                    <th className="px-6 py-4 text-sm text-zinc-500">
-                      Kota
-                    </th>
-
-                    <th className="px-6 py-4 text-sm text-zinc-500">
-                      Alamat
-                    </th>
-
-                    <th className="px-6 py-4 text-sm text-zinc-500 text-right">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {venues.map((venue) => (
-                    <tr
-                      key={venue.id}
-                      className="border-b border-white/5 hover:bg-white/[0.02] transition"
-                    >
-
-                      {/* VENUE */}
-
-                      <td className="px-6 py-5">
-                        <div className="flex items-center gap-4">
-
-                          {venue.image ? (
-                            <img
-                              src={venue.image}
-                              alt={venue.name}
-                              className="w-16 h-16 rounded-lg object-cover"
-                            />
-                          ) : (
-                            <div className="w-16 h-16 rounded-lg bg-white/5 flex items-center justify-center text-xs text-zinc-600">
-                              No Image
-                            </div>
-                          )}
-
-                          <div>
-                            <p className="font-semibold">
-                              {venue.name}
-                            </p>
-
-                            <p className="text-sm text-zinc-500 mt-1">
-                              Venue #{venue.id}
-                            </p>
-                          </div>
-
-                        </div>
-                      </td>
-
-                      {/* KOTA */}
-
-                      <td className="px-6 py-5 text-zinc-300">
-                        {venue.city || "-"}
-                      </td>
-
-                      {/* ALAMAT */}
-
-                      <td className="px-6 py-5">
-                        <p className="text-zinc-300 max-w-md">
-                          {venue.address || "-"}
-                        </p>
-                      </td>
-
-                      {/* ACTION */}
-
-                      <td className="px-6 py-5">
-                        <div className="flex justify-end gap-2">
-
-                          <button
-                            onClick={() => handleEdit(venue)}
-                            className="rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-300 hover:bg-white/10 transition"
-                          >
-                            Edit
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(venue.id)}
-                            className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-sm text-red-400 hover:bg-red-500/10 transition"
-                          >
-                            Hapus
-                          </button>
-
-                        </div>
-                      </td>
-
-                    </tr>
-                  ))}
-                </tbody>
-
-              </table>
-
+            <div className="flex items-center justify-end gap-3 border-t border-white/[0.06] pt-4">
+              <button
+                type="button"
+                onClick={resetForm}
+                disabled={saving}
+                className="rounded-xl border border-white/[0.08] bg-[#1D1A27] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#F5F3FA] hover:bg-[#252132]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-violet-600/30 hover:brightness-110"
+              >
+                {saving ? "Menyimpan..." : editingId ? "Perbarui Venue" : "Simpan Venue"}
+              </button>
             </div>
-          )}
+          </form>
         </div>
+      )}
 
-      </main>
+      {/* CONTROLS */}
+      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#706B7C]" />
+          <input
+            type="text"
+            placeholder="Cari venue atau kota..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-xl border border-white/[0.08] bg-[#17151F] pl-10 pr-4 py-2.5 text-xs text-[#F5F3FA] placeholder:text-[#706B7C] outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/20 shadow-xs"
+          />
+        </div>
+        <div className="text-xs text-[#A8A3B3] font-medium">
+          Total: <span className="font-bold text-[#F5F3FA]">{filteredVenues.length}</span> Venue
+        </div>
+      </div>
+
+      {/* TABLE */}
+      <div className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#17151F] shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-white/[0.08] bg-[#1D1A27] text-[#A8A3B3] uppercase font-bold tracking-wider">
+              <tr>
+                <th className="px-6 py-4">Venue & Lokasi</th>
+                <th className="px-6 py-4">Kota</th>
+                <th className="px-6 py-4">Alamat</th>
+                <th className="px-6 py-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06] text-[#A8A3B3]">
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-12 text-center text-[#706B7C]">
+                    Memuat data venue...
+                  </td>
+                </tr>
+              ) : filteredVenues.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-6 py-12 text-center text-[#706B7C]">
+                    Tidak ada venue ditemukan.
+                  </td>
+                </tr>
+              ) : (
+                filteredVenues.map((v) => (
+                  <tr key={v.id} className="hover:bg-white/[0.03] transition-colors">
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#111018]">
+                          <ImageWithFallback
+                            src={v.image}
+                            alt={v.name}
+                            fallbackType="venue"
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                        <div>
+                          <p className="font-bold text-[#F5F3FA] text-sm">{v.name}</p>
+                          <p className="text-[10px] text-[#706B7C]">ID: #{v.id}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-950/50 border border-violet-500/30 px-2.5 py-0.5 text-xs font-bold text-violet-300">
+                        <MapPin className="h-3 w-3" />
+                        {v.city}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 max-w-xs truncate text-[#A8A3B3]">
+                      {v.address || "-"}
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(v)}
+                          className="rounded-lg p-2 text-violet-400 hover:bg-violet-950/40"
+                          title="Edit Venue"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteClick(v)}
+                          className="rounded-lg p-2 text-rose-400 hover:bg-rose-950/40"
+                          title="Hapus Venue"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <ConfirmationModal
+        isOpen={deleteModal.isOpen}
+        title="Hapus Data Venue"
+        description={`Apakah Anda yakin ingin menghapus venue "${deleteModal.name}"?`}
+        confirmText="Hapus Venue"
+        confirmVariant="danger"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteModal({ isOpen: false, id: null, name: "" })}
+      />
     </div>
   );
 }
